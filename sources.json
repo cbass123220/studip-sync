@@ -58,6 +58,7 @@
     ],
     "extra_files": [],
     "author_name": "cbass123220",
-    "author_email": "243301638+cbass123220@users.noreply.github.com"
+    "author_email": "243301638+cbass123220@users.noreply.github.com",
+    "push_timeout_seconds": 900
   }
 }

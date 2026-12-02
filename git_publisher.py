@@ -52,10 +52,11 @@ class GitPublisher:
     def git(self, *arguments, data=None, allowed=(0,)):
         env = os.environ.copy()
         env.update({'GIT_TERMINAL_PROMPT': '0', 'GCM_INTERACTIVE': 'never', 'GIT_LITERAL_PATHSPECS': '1'})
+        timeout = self.settings.get('push_timeout_seconds', 900) if arguments[0] == 'push' else 120
         try:
             result = subprocess.run(['git', '-c', 'core.longpaths=true', '-c', 'core.autocrlf=false', '-c', 'credential.helper=',
                                      '-c', 'credential.helper=manager', '-C', str(self.root), *arguments],
-                                    input=data, capture_output=True, timeout=120, env=env)
+                                    input=data, capture_output=True, timeout=timeout, env=env)
         except FileNotFoundError as exc:
             raise PublishError('Git fehlt. Git für Windows installieren und die einmalige Einrichtung ausführen.') from exc
         except subprocess.TimeoutExpired as exc:
@@ -149,6 +150,9 @@ class GitPublisher:
         limit = self.settings.get('max_file_mb', 90)
         if not isinstance(limit, int) or not 1 <= limit <= 90:
             raise PublishError('Uploadlimit muss zwischen 1 und 90 MiB liegen.')
+        push_timeout = self.settings.get('push_timeout_seconds', 900)
+        if not isinstance(push_timeout, int) or not 60 <= push_timeout <= 3600:
+            raise PublishError('Upload-Zeitlimit muss zwischen 60 und 3600 Sekunden liegen.')
         name = repository_name(self.settings['repository'])
         self.root = Path(self.settings['directory']).expanduser().absolute()
         if self.root.resolve() == self.args.dest.resolve() or self.root.resolve().is_relative_to(self.args.dest.resolve()):
@@ -174,6 +178,7 @@ class GitPublisher:
         items, skipped = self.collect()
         if not items:
             raise PublishError('Noch keine verwalteten PDFs oder Markdown-Berichte vorhanden; zunächst synchronisieren.')
+        LOG.info('UPLOAD vorbereitet: %d Dateien, %d ausgelassen. Der erste Upload kann einige Minuten dauern.', len(items), len(skipped))
         for relative, item in items.items():
             self.copy_file(item['local'], relative, item['sha256'])
         documents = [{k: v for k, v in item.items() if k != 'local'} for _, item in sorted(items.items())]
