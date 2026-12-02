@@ -1,0 +1,34 @@
+{
+  "schema": 1,
+  "interval_seconds": 3600,
+  "timezone": "Europe/Berlin",
+  "modules": {
+    "la-et-2026-27": {
+      "title": "Lineare Algebra für Elektrotechnik",
+      "semester": "WiSe 2026/27",
+      "academic_years": [2026, 2027],
+      "studip_course_id": "7d64471d136143672cc70279a4608309",
+      "fallback_path": "WiSe 2026_27/Vorlesung_ Lineare Algebra für Elektrotechnik__7d64471d136143672cc70279a4608309"
+    }
+  },
+  "sources": [
+    {
+      "id": "bach-la-et-2026-27",
+      "enabled": true,
+      "module": "la-et-2026-27",
+      "url": "https://www.iaa.tu-bs.de/vbach/2026-27_WiSe/LA-f-ET/LA-f-ET.html",
+      "allowed_prefixes": ["https://www.iaa.tu-bs.de/vbach/2026-27_WiSe/LA-f-ET/"],
+      "max_depth": 2,
+      "max_pages": 30,
+      "max_pdf_mb": 128,
+      "pdf_metadata_pages": 6,
+      "full_verify_hours": 24,
+      "exclude_patterns": ["(?i)literatur"],
+      "categories": [
+        {"folder": "Loesungen", "pattern": "(?i)l[oö]s|solution|muster"},
+        {"folder": "Uebungsblaetter", "pattern": "(?i)uebungsblatt|übungsblatt|UEB/|aufgabenblatt"},
+        {"folder": "Vorlesungsskript", "pattern": "(?i)skript|kapitel|manuskript|kap-?|einf"}
+      ]
+    }
+  ]
+}

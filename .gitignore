@@ -1,0 +1,48 @@
+# Python environments and generated files
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+*.egg-info/
+build/
+dist/
+
+# Credentials and local settings
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+cookies*.json
+storage_state*.json
+sources.local.json
+
+# Browser profiles and downloads
+Browser-Profil/
+browser-profile/
+profiles/
+Studium/
+downloads/
+*.pdf
+.studip-part-*
+
+# Runtime state and logs
+sync-state*.json
+live_sync_state*.json
+studip-sync.lock
+*.log
+*.tmp
+*.bak
+Programm-Sicherungen/
+_Sync-Verlauf/
+AGENDA_INDEX.md
+STUDIENAGENDA*.md
+
+# Editor and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
