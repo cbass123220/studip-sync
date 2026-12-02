@@ -11,9 +11,9 @@ import uuid
 from datetime import datetime
 from pathlib import Path
 
-FILES = ['studip_sync.py', 'sync_core.py', 'public_sources.py', 'agenda_reports.py',
+FILES = ['studip_sync.py', 'sync_core.py', 'public_sources.py', 'agenda_reports.py', 'git_publisher.py',
          'requirements.txt', 'Start-StudIPSync.ps1', 'Register-StudIPSync.ps1',
-         'test_studip_sync.py', 'test_public_sources.py', 'README.md']
+         'test_studip_sync.py', 'test_public_sources.py', 'test_git_publisher.py', 'README.md', 'Setup-MaterialSync.ps1']
 
 
 def merge_config(existing, defaults):
@@ -70,7 +70,7 @@ def install(source, target):
         temp.replace(config_path)
     finally:
         temp.unlink(missing_ok=True)
-    print('Version 2.0 installiert:', target)
+    print('Version 2.1 installiert:', target)
     print('Vorherige Programmdateien gesichert:', backup)
     print('Eigene Quellenkonfigurationen beibehalten; neue Standardquelle bei Bedarf ergänzt.')
     print('Studienunterlagen, Sync-Status und Browserprofil bleiben erhalten.')

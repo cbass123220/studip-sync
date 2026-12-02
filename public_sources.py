@@ -375,8 +375,9 @@ class PublicScheduler:
     No shared-state threads: every state change is serialized in this process.
     Public requests use a separate HTTP session and do not depend on Playwright.
     """
-    def __init__(self, args, state, store, clock=time.monotonic):
+    def __init__(self, args, state, store, clock=time.monotonic, after_sync=None):
         self.args, self.state, self.store, self.clock = args, state, store, clock
+        self.after_sync = after_sync
         self.next_due, self.busy, self.last_code = 0, False, 0
 
     def tick(self, force=False):
@@ -390,6 +391,11 @@ class PublicScheduler:
                 self.args.interval = config.get('interval_seconds', 3600)
                 self.next_due = self.clock() + self.args.interval
             self.last_code = PublicSync(config, self.args, self.state, self.store).run()
+            if self.after_sync:
+                try:
+                    self.after_sync()
+                except Exception as exc:
+                    LOG.warning('UPLOAD fehlgeschlagen (%s); öffentlicher Abgleich bleibt aktiv.', type(exc).__name__)
         except Exception as exc:
             self.last_code = 2
             LOG.error('WEB Abgleich fehlgeschlagen (%s); Stud.IP läuft unabhängig weiter.', type(exc).__name__)

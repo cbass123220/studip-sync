@@ -132,3 +132,53 @@ Die Tests prüfen den Stud.IP-Parser, Unterordner, Dateiversionen, den Erhalt lo
 | `install_update.py` | Update einer vorhandenen Installation |
 | `test_studip_sync.py` | Stud.IP-Regressionstests |
 | `test_public_sources.py` | HTTP-, Konfigurations- und Update-Tests |
+
+## Automatische Übergabe der Unterlagen (Version 2.1)
+
+Die optionale Einstellung `publish` in `sources.json` überträgt verwaltete PDFs und
+Markdown-Berichte in ein separates **privates** GitHub-Repository. Der vorhandene
+Stud.IP-/Webseitenabgleich bleibt auch bei einem Uploadfehler aktiv.
+
+Einmal nach der Installation ausführen:
+
+```powershell
+Get-ChildItem 'C:\StudIP-Sync\Vollsync' -Filter '*.ps1' | Unblock-File
+& 'C:\StudIP-Sync\Vollsync\Setup-MaterialSync.ps1'
+& 'C:\StudIP-Sync\venv\Scripts\python.exe' 'C:\StudIP-Sync\Vollsync\studip_sync.py' --publish-only
+```
+
+Git für Windows einschließlich Git Credential Manager muss installiert sein. Die
+Anmeldung erfolgt einmal im Browser über Git Credential Manager; Zugangsdaten
+werden nicht in der Quellenkonfiguration oder im Python-Skript gespeichert. Der
+stündliche Betrieb läuft danach mit dem bisherigen `--watch`-Befehl weiter.
+
+Im Material-Repository liegen:
+
+- `SYNC_INDEX.json`: Dateiliste, Prüfsummen, Quellen und Zeitpunkt des letzten
+  Stud.IP-/Webseitenabgleichs; ausgelassene Dateien werden ausdrücklich genannt.
+- `materials/AGENDA_INDEX.md`: Einstieg in die Modulübersichten.
+- `materials/`: die verwalteten PDFs und Berichte mit ihrer bisherigen Struktur.
+
+Es werden ausschließlich vom Programm verwaltete PDFs/Berichte übertragen, keine
+Browserprofile, Cookies, Protokolle oder vollständigen Statusdateien. Zusätzliche
+PDF-/Markdown-Dateien können gezielt unter `publish.extra_files` mit einem relativen
+Pfad aus dem Studienordner freigegeben werden. `Literatur` und `_Sync-Verlauf`
+bleiben ausgeschlossen. Einzeldateien oberhalb von 90 MiB werden protokolliert und
+nicht hochgeladen. Die bestehende lokale Datei bleibt dabei erhalten.
+
+Vor jedem Upload werden Origin, Branch und Privatstatus geprüft. Eine erfolgreiche
+angemeldete Git-Verbindung in Kombination mit fehlendem anonymen Zugriff bestätigt
+das private Ziel. Bei öffentlichen/unklaren Repository-Einstellungen, fremden
+vorgemerkten Dateien oder abweichender Commit-Historie wird der Upload gestoppt.
+Es gibt keinen Force-Push und keine automatisch veröffentlichten Löschungen.
+Nur fehlgeschlagene eigene Upload-Commits werden beim nächsten Lauf erneut gesendet.
+
+Das Export-Repository wird bei der Einrichtung einmal separat geklont. Die Dateien
+unter `C:\Studium` werden dafür ausschließlich gelesen. Bereits hochgeladene alte
+Versionen bleiben erhalten. Bei manuellen Änderungen der Remote-Historie muss das
+separate Export-Repository vor dem nächsten Upload geprüft werden.
+
+Die wöchentliche Lernplanung kann `SYNC_INDEX.json` als Einstieg nutzen. Ein neu
+angelegtes Repository enthält bis zum ersten bestätigten Upload noch keine
+Studienunterlagen. Zugriff besteht auf die hochgeladenen Dateien, nicht direkt auf
+den lokalen Windows-Ordner.
