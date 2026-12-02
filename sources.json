@@ -48,8 +48,8 @@
     }
   ],
   "publish": {
-    "enabled": true,
-    "repository": "https://github.com/cbass123220/studium-unterlagen.git",
+    "enabled": false,
+    "repository": "",
     "directory": "C:\\StudIP-Sync\\Material-Repository",
     "max_file_mb": 90,
     "exclude_folders": [
@@ -57,8 +57,8 @@
       "_Sync-Verlauf"
     ],
     "extra_files": [],
-    "author_name": "cbass123220",
-    "author_email": "243301638+cbass123220@users.noreply.github.com",
+    "author_name": "",
+    "author_email": "",
     "push_timeout_seconds": 900
   }
 }
