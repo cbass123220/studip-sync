@@ -2,6 +2,26 @@
 
 Python-Programm zur stündlichen Synchronisation von Studienunterlagen aus Stud.IP und öffentlichen Dozentenwebseiten. Neue und geänderte Dateien werden erkannt, identische PDFs gemeinsam genutzt und Termine mit Quellenangaben in Markdown zusammengefasst.
 
+## Schnellstart unter Windows
+
+1. Installiere Python 3.10 oder neuer. Lade das Repository über **Code → Download ZIP** herunter und entpacke es.
+2. Öffne PowerShell im entpackten Projektordner. Installiere das Programm mit diesen Befehlen.
+
+```powershell
+py -m venv C:\StudIP-Sync\venv
+& 'C:\StudIP-Sync\venv\Scripts\python.exe' -m pip install -r requirements.txt
+& 'C:\StudIP-Sync\venv\Scripts\python.exe' -m playwright install chromium
+& 'C:\StudIP-Sync\venv\Scripts\python.exe' .\install_update.py
+```
+
+3. Starte einen einmaligen Abgleich.
+
+```powershell
+& 'C:\StudIP-Sync\venv\Scripts\python.exe' 'C:\StudIP-Sync\Vollsync\studip_sync.py' --once
+```
+
+Melde dich im geöffneten Chromium-Fenster mit deinem eigenen Stud.IP-Zugang der TU Braunschweig an. Die Dateien landen standardmäßig unter `C:\Studium`. Für den lokalen Abgleich brauchst du kein GitHub-Konto. Der GitHub-Upload ist standardmäßig deaktiviert.
+
 ## Funktionen
 
 - Alle eingeschriebenen Stud.IP-Veranstaltungen einschließlich Unterordnern durchsuchen.
@@ -30,16 +50,9 @@ Die Beispielsinstallation verwendet folgende Pfade:
 | Studienunterlagen | `C:\Studium` |
 | Browserprofil | `C:\StudIP-Sync\Browser-Profil` |
 
-## Installation unter Windows
+## Bestehende Installation aktualisieren
 
-Repository herunterladen oder klonen. Im Projektordner ausführen:
-
-```powershell
-py -m venv C:\StudIP-Sync\venv
-& 'C:\StudIP-Sync\venv\Scripts\python.exe' -m pip install -r requirements.txt
-& 'C:\StudIP-Sync\venv\Scripts\python.exe' -m playwright install chromium
-& 'C:\StudIP-Sync\venv\Scripts\python.exe' .\install_update.py
-```
+Verwende die Installationsbefehle aus dem Schnellstart in einem frisch entpackten Projektordner.
 
 Bei einer bereits eingerichteten Python-Umgebung entfällt der erste Befehl. Vor einem Update den laufenden Prozess mit Strg+C beenden und seinen Chromium-Browser schließen. Das Installationsskript sichert bisherige Programmdateien unter `Programm-Sicherungen` und behält eigene Quellenkonfigurationen bei.
 
@@ -139,7 +152,9 @@ Die optionale Einstellung `publish` in `sources.json` überträgt verwaltete PDF
 Markdown-Berichte in ein separates **privates** GitHub-Repository. Der vorhandene
 Stud.IP-/Webseitenabgleich bleibt auch bei einem Uploadfehler aktiv.
 
-Einmal nach der Installation ausführen:
+Bearbeite für den optionalen Upload `C:\StudIP-Sync\Vollsync\sources.json`. Trage unter `publish.repository` die HTTPS-Clone-URL deines eigenen privaten GitHub-Repositories und unter `author_name` und `author_email` deine Git-Commit-Identität ein. Setze `publish.enabled` auf `true`. `publish.directory` ist der lokale Ordner für den separaten Klon.
+
+Danach einmal ausführen:
 
 ```powershell
 Get-ChildItem 'C:\StudIP-Sync\Vollsync' -Filter '*.ps1' | Unblock-File
