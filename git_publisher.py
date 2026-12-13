@@ -12,6 +12,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 import requests
 from requests.auth import AuthBase
+from document_extract import SECRET_NAME
 from sync_core import guarded_path, sha256_file, now, public_url
 
 LOG = logging.getLogger('studip_sync')
@@ -103,11 +104,11 @@ class GitPublisher:
                 continue
             rel = Path(record['path'])
             source = guarded_path(self.args.dest, rel)
-            if any(part.startswith('.') for part in rel.parts):
+            if any(part.startswith('.') or SECRET_NAME.search(part) for part in rel.parts):
                 continue
             if any(part.casefold() in excluded or re.sub(r'^ordner (.*) öffnen$', r'\1', part.casefold().split('__')[0]) in excluded for part in rel.parts):
                 continue
-            if rel.suffix.lower() not in ('.pdf', '.md'):
+            if rel.suffix.lower() not in ('.pdf', '.md', '.docx', '.pptx', '.xlsx', '.txt', '.html', '.htm'):
                 continue
             if not source.is_file():
                 skipped.append({'path': rel.as_posix(), 'reason': 'lokale Datei fehlt'})
@@ -154,6 +155,7 @@ class GitPublisher:
         if not isinstance(push_timeout, int) or not 60 <= push_timeout <= 3600:
             raise PublishError('Upload-Zeitlimit muss zwischen 60 und 3600 Sekunden liegen.')
         name = repository_name(self.settings['repository'])
+        self.repository = name
         self.root = Path(self.settings['directory']).expanduser().absolute()
         if self.root.resolve() == self.args.dest.resolve() or self.root.resolve().is_relative_to(self.args.dest.resolve()):
             raise PublishError('Export-Repository muss außerhalb des Studienordners liegen.')
@@ -173,19 +175,30 @@ class GitPublisher:
         if local != remote:
             ahead = self.git('rev-list', 'origin/main..HEAD').splitlines()
             behind = self.git('rev-list', 'HEAD..origin/main').splitlines()
-            if behind or not ahead or not set(ahead).issubset(pending):
+            if behind and not ahead and not self.git('status', '--porcelain'):
+                self.git('merge', '--ff-only', 'origin/main')
+                local = remote
+                behind = []
+            elif behind or not ahead or not set(ahead).issubset(pending):
                 raise PublishError('Repository enthält andere oder auseinanderlaufende Commits. Kein Überschreiben/Force-Push.')
         items, skipped = self.collect()
+        from ai_index import enrich_export, index_artifacts, readme, changes
+        documents, old_index = enrich_export(self, items, skipped)
         if not items:
             raise PublishError('Noch keine verwalteten PDFs oder Markdown-Berichte vorhanden; zunächst synchronisieren.')
         LOG.info('UPLOAD vorbereitet: %d Dateien, %d ausgelassen. Der erste Upload kann einige Minuten dauern.', len(items), len(skipped))
         for relative, item in items.items():
             self.copy_file(item['local'], relative, item['sha256'])
-        documents = [{k: v for k, v in item.items() if k != 'local'} for _, item in sorted(items.items())]
+        ai_paths = index_artifacts(self.root, documents)
+        readme(self.root)
+        changes(self.root, documents, old_index)
         manifest = {'schema': 1, 'producer': 'study-sync-export',
                     'source_runs': {'studip': self.state.data.get('last_run'), 'public': self.state.data.get('last_public_run')},
                     'source_counts': {'studip': self.state.data.get('last_counts'), 'public': self.state.data.get('last_public_counts')},
-                    'documents': documents, 'skipped': skipped}
+                    'documents': documents, 'skipped': sorted(skipped, key=lambda x: x['path']), 'ai_schema': 1}
+        if old_index.get('documents') == documents and old_index.get('skipped') == manifest['skipped']:
+            manifest['source_runs'] = old_index.get('source_runs', manifest['source_runs'])
+            manifest['source_counts'] = old_index.get('source_counts', manifest['source_counts'])
         index_path = self.root / 'SYNC_INDEX.json'
         if index_path.exists():
             try:
@@ -201,7 +214,10 @@ class GitPublisher:
             os.replace(temp, index_path)
         finally:
             temp.unlink(missing_ok=True)
-        paths = sorted(items) + ['SYNC_INDEX.json']
+        paths = sorted(items) + ['SYNC_INDEX.json', 'README.md', 'AI_CHANGES.md'] + ai_paths
+        attributes = self.git('check-attr', '--cached', 'filter', '--stdin', data=('\n'.join(p for p in paths if p.endswith('.md') or p == 'SYNC_INDEX.json') + '\n').encode())
+        if ': filter: lfs' in attributes:
+            raise PublishError('Markdown/Indizes dürfen keine Git-LFS-Zeiger sein; .gitattributes prüfen.')
         self.git('add', '--pathspec-from-file=-', '--pathspec-file-nul', data=('\0'.join(paths) + '\0').encode())
         staged = self.git('diff', '--cached', '--name-only', '-z').split('\0')
         if not set(p for p in staged if p).issubset(set(paths)):

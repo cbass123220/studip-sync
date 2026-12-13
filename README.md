@@ -112,7 +112,7 @@ Originaldaten bleiben unverändert. Bei widersprüchlichen Angaben werden die Qu
 
 Bedingte HTTP-Anfragen vermeiden erneute Übertragungen, wenn der Server passende Validatoren liefert. Ein erstmaliger Inhaltsvergleich unbekannter Quellen kann einen zusätzlichen Download benötigen. Ohne Validatoren wird der Inhalt erneut geladen und per SHA-256 verglichen, ohne eine zusätzliche gespeicherte Kopie anzulegen. Spätestens nach `full_verify_hours` erfolgt eine vollständige Nachprüfung, auch bei unverändertem ETag.
 
-Die PDF-Terminsuche ist standardmäßig auf die ersten sechs Seiten begrenzt. Es erfolgt keine OCR für gescannte Dokumente. Die Erkennung erfasst ausdrücklich genannte Daten in unterstützten Formaten und ersetzt keine Prüfung widersprüchlicher Originalquellen.
+Die PDF-Terminsuche ist standardmäßig auf die ersten sechs Seiten begrenzt. Diese ältere Terminsuche verwendet keine OCR; die zusätzliche vollständige Dokumentenkonvertierung unterstützt bedarfsweise lokale OCR. Die Erkennung erfasst ausdrücklich genannte Daten in unterstützten Formaten und ersetzt keine Prüfung widersprüchlicher Originalquellen.
 
 Öffentliche Abrufe verwenden eine eigene HTTP-Sitzung. Stud.IP-Passwörter werden nicht abgefragt oder im Programm gespeichert. Das lokale Browserprofil kann Sitzungscookies enthalten. Browserprofile, heruntergeladene Dokumente, Protokolle und Statusdateien gehören nicht ins Repository und sind in `.gitignore` ausgeschlossen.
 
@@ -146,7 +146,7 @@ Die Tests prüfen den Stud.IP-Parser, Unterordner, Dateiversionen, den Erhalt lo
 | `test_studip_sync.py` | Stud.IP-Regressionstests |
 | `test_public_sources.py` | HTTP-, Konfigurations- und Update-Tests |
 
-## Automatische Übergabe der Unterlagen (Version 2.1)
+## Automatische Übergabe der Unterlagen
 
 Die optionale Einstellung `publish` in `sources.json` überträgt verwaltete PDFs und
 Markdown-Berichte in ein separates **privates** GitHub-Repository. Der vorhandene
@@ -197,3 +197,54 @@ Die wöchentliche Lernplanung kann `SYNC_INDEX.json` als Einstieg nutzen. Ein ne
 angelegtes Repository enthält bis zum ersten bestätigten Upload noch keine
 Studienunterlagen. Zugriff besteht auf die hochgeladenen Dateien, nicht direkt auf
 den lokalen Windows-Ordner.
+
+## Vollständige Lesefassungen für ChatGPT (Version 2.2)
+
+[Installation, Bedienung und Abrufreihenfolge](AI_ACCESS.md).
+`Update-AIExtraction.ps1` aktualisiert eine vorhandene Windows-Installation mit
+Sicherung, lokalen Tests und schrittweiser Nachkonvertierung vorhandener Dokumente.
+Die bestehende persönliche Uploadkonfiguration bleibt erhalten. Der öffentliche
+Konfigurationsstandard bleibt ohne voreingestelltes Uploadziel.
+
+PDF, DOCX, PPTX, XLSX, TXT und HTML werden lokal konvertiert. `extraction` in
+`sources.json` steuert Speicher-/Zeitgrenzen und OCR-Sprachdaten. Dokumente werden
+mit SHA-256 erkannt; nur neue/geänderte Dateien, fehlende Ausgaben und anstehende
+Wiederholungen starten einen einzelnen, zeitlich begrenzten Worker. Große PDFs
+setzen nach einem Worker-Abbruch an der letzten vollständig gespeicherten Seite
+fort. Unvollständige Texte sind ausdrücklich markiert. Überschriften, Tabellen,
+Office-Formelquelltext und alle erreichbaren Textzeichen werden erhalten.
+
+Es gibt **keine garantierte Rekonstruktion mathematischer Formeln als LaTeX**.
+Matrizen, Indizes, Brüche, Schaltungen und Diagramme erfordern gegebenenfalls das
+Original. Die Ausgabe erfindet keine Formeln oder Bildbeschreibungen. Gescannte
+Seiten erhalten nur bei fehlender/unbrauchbarer Textebene OCR; erkannter Text ist
+unbestätigt. DOCX/XLSX besitzen ohne Layout-Engine keine zuverlässigen Seitenzahlen;
+PPTX verwendet Foliennummern. Kommentare, Sonderobjekte und eingebettete Inhalte
+von Office-Dateien können eine Prüfung im Original erfordern.
+
+Im privaten Unterlagen-Repository ergänzen `AI_INDEX.md`, `AI_CHANGES.md` und
+kleine Semester-/Veranstaltungsindizes die bisherige `SYNC_INDEX.json`.
+Originale bleiben in `materials/`, begrenzte nummerierte Textteile liegen separat
+in `extracted/`. Das bestehende JSON-Schema und seine bisherigen Dokumentfelder
+bleiben kompatibel. Ohne Inhaltsänderung entsteht kein neuer Commit.
+
+Neue Dateien im Programm: `document_extract.py`, `ai_index.py`,
+`Update-AIExtraction.ps1`, `AI_ACCESS.md`, `test_document_extract.py` und
+`.github/workflows/windows-tests.yml`. Der GitHub-Testlauf prüft synthetische
+Testdaten unter Windows und Linux; er enthält keine Studienunterlagen oder Konten.
+Die Tests ersetzen keinen Stud.IP-Anmeldetest auf dem Windows-Laptop.
+
+### Bibliothekswahl
+
+[PyMuPDF](https://pymupdf.readthedocs.io/en/latest/recipes-text.html) unterstützt
+seitenweise Texte und [Tabellen](https://pymupdf.readthedocs.io/en/latest/page.html#Page.find_tables).
+Die Implementierung nutzt die getestete 1.26-API ohne automatisch geladene Modelle.
+[OCR](https://pymupdf.readthedocs.io/en/latest/recipes-ocr.html) benötigt lokal
+vorhandene Tesseract-Sprachdaten. DOCX/PPTX/XLSX werden mit python-docx,
+python-pptx und openpyxl verarbeitet; HTML mit BeautifulSoup/markdownify.
+
+[Docling](https://docling-project.github.io/docling/usage/enrichments/) bietet
+Formelerkennung, benötigt dafür aber zusätzliche Modelle. Es wurde für diesen
+CPU-/Speicher-begrenzten Stundenbetrieb nicht als Standardabhängigkeit aufgenommen.
+Es gibt keine Remote-Modellaufrufe und keine automatische Übertragung von Dokumenten
+an zusätzliche Dienste. Bestehende Automationen und mobile Projekte bleiben erhalten.

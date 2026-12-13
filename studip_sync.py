@@ -34,7 +34,7 @@ BASE = "https://studip.tu-braunschweig.de/"
 COURSES_URL = urljoin(BASE, "dispatch.php/my_courses")
 HEX_ID = r"[a-fA-F0-9]{32}"
 LOG = logging.getLogger("studip_sync")
-VERSION = "2.1"
+VERSION = "2.2"
 
 
 class LoginRequired(RuntimeError):
@@ -578,9 +578,10 @@ def arguments():
     p.add_argument("--config", type=Path, default=Path(__file__).with_name("sources.json"), help="Zentrale Konfiguration öffentlicher Quellen")
     p.add_argument("--public-only", action="store_true", help="Nur öffentliche Quellen; kein Browser und keine Stud.IP-Anmeldung nötig")
     p.add_argument("--publish-only", action="store_true", help="Vorhandene verwaltete Dateien einmalig ins private Material-Repository übertragen")
+    p.add_argument("--extract-only", action="store_true", help="Vorhandene lokale Dokumente konvertieren; kein Browser, Download oder Upload")
     args = p.parse_args()
-    if args.publish_only and args.public_only:
-        p.error("--publish-only und --public-only nicht zusammen verwenden")
+    if sum((args.publish_only, args.public_only, args.extract_only)) > 1:
+        p.error("--publish-only, --public-only und --extract-only nicht zusammen verwenden")
     if args.interval is not None and args.interval < 3600 or args.login_timeout < 0 or args.delay < 0.1:
         p.error("Intervall mindestens 3600, Login-Wartezeit nicht negativ, Downloadpause mindestens 0.1")
     args.interval_explicit = args.interval is not None
@@ -612,9 +613,16 @@ def main():
             state = State(args.state)
             store = ContentStore(args.dest, state, LOG)
             publisher = GitPublisher(args, state)
-            if args.publish_only:
+            from document_extract import extract
+            def after_sync():
+                extract(args, state)
                 return publisher.publish()
-            public = PublicScheduler(args, state, store, after_sync=publisher.publish)
+            if args.extract_only:
+                report = extract(args, state)
+                return 2 if report.get('failed') or report.get('partial') else 0
+            if args.publish_only:
+                return after_sync()
+            public = PublicScheduler(args, state, store, after_sync=after_sync)
             # Always check public sources BEFORE touching Playwright/login.
             public.tick(force=True)
             private = None
@@ -658,7 +666,7 @@ def main():
                             reporter.http.close()
                     except Exception as exc:
                         LOG.warning("Terminübersicht nach Stud.IP nicht erneuert (%s)", type(exc).__name__)
-                    publisher.publish()
+                    after_sync()
                     LOG.info("Stündlicher Betrieb aktiv. Literatur bleibt ausgeschlossen. Beenden mit Strg+C.")
                 if args.once:
                     return public.last_code or private_code or publisher.last_code

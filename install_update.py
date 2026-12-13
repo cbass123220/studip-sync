@@ -5,6 +5,7 @@ import ast
 import copy
 import json
 import shutil
+import subprocess
 import sys
 import tempfile
 import uuid
@@ -12,7 +13,7 @@ from datetime import datetime
 from pathlib import Path
 
 FILES = ['studip_sync.py', 'sync_core.py', 'public_sources.py', 'agenda_reports.py', 'git_publisher.py',
-         'requirements.txt', 'Start-StudIPSync.ps1', 'Register-StudIPSync.ps1',
+         'document_extract.py', 'ai_index.py', 'Update-AIExtraction.ps1', 'AI_ACCESS.md', 'test_document_extract.py', 'requirements.txt', 'Start-StudIPSync.ps1', 'Register-StudIPSync.ps1',
          'test_studip_sync.py', 'test_public_sources.py', 'test_git_publisher.py', 'README.md', 'Setup-MaterialSync.ps1']
 
 
@@ -20,6 +21,8 @@ def merge_config(existing, defaults):
     merged = copy.deepcopy(existing)
     for key, value in defaults.items():
         merged.setdefault(key, copy.deepcopy(value))
+    for key, value in defaults.get('extraction', {}).items():
+        merged.setdefault('extraction', {}).setdefault(key, copy.deepcopy(value))
     for key, value in defaults['modules'].items():
         merged['modules'].setdefault(key, copy.deepcopy(value))
     identifiers = {s['id'] for s in merged['sources']}
@@ -29,11 +32,10 @@ def merge_config(existing, defaults):
     return merged
 
 
-def install(source, target):
+def install(source, target, with_dependencies=False):
     from public_sources import load_config
     # Fail before touching an installed program when required libraries/code
     # are missing, malformed, or incompatible with this Python interpreter.
-    import requests, bs4, pypdf, tzdata
     source, target = Path(source).resolve(), Path(target).absolute()
     if source == target.resolve():
         raise ValueError('Update zuerst in einen separaten Ordner entpacken')
@@ -62,6 +64,10 @@ def install(source, target):
             if old.is_symlink() or not old.is_file():
                 raise ValueError('Ziel ist keine normale Programmdatei: ' + name)
             shutil.copy2(old, backup / name)
+    # Back up before changing dependencies or installed code.
+    if with_dependencies:
+        subprocess.run([sys.executable, '-m', 'pip', 'install', '-r', str(source / 'requirements.txt')], check=True)
+    import requests, bs4, pypdf, tzdata, pymupdf, docx, pptx, openpyxl, markdownify
     for name in FILES:
         shutil.copy2(source / name, target / name)
     temp = target / ('sources.' + uuid.uuid4().hex + '.tmp')
@@ -70,7 +76,7 @@ def install(source, target):
         temp.replace(config_path)
     finally:
         temp.unlink(missing_ok=True)
-    print('Version 2.1 installiert:', target)
+    print('Version 2.2 installiert:', target)
     print('Vorherige Programmdateien gesichert:', backup)
     print('Eigene Quellenkonfigurationen beibehalten; neue Standardquelle bei Bedarf ergänzt.')
     print('Studienunterlagen, Sync-Status und Browserprofil bleiben erhalten.')
@@ -80,9 +86,13 @@ def install(source, target):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--target', type=Path, default=Path(r'C:\StudIP-Sync\Vollsync'))
+    parser.add_argument('--state', type=Path, default=Path(r'C:\StudIP-Sync\sync-state.json'))
+    parser.add_argument('--with-dependencies', action='store_true')
     args = parser.parse_args()
     try:
-        install(Path(__file__).parent, args.target)
+        from sync_core import single_instance
+        with single_instance(args.state.parent / 'studip-sync.lock'):
+            install(Path(__file__).parent, args.target, args.with_dependencies)
     except Exception as exc:
         print('Update fehlgeschlagen:', type(exc).__name__, str(exc), file=sys.stderr)
         return 1

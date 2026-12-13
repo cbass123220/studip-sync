@@ -70,8 +70,8 @@ class PublisherTests(unittest.TestCase):
 
     def test_upload_managed_files_and_manifest_only(self):
         self.assertEqual(self.publisher.publish(), 0)
-        self.assertEqual(set(self.remote_files()), {'README.md', 'SYNC_INDEX.json',
-                         'materials/LA/Blatt.pdf', 'materials/LA/STUDIENAGENDA.md'})
+        self.assertTrue({'README.md', 'SYNC_INDEX.json', 'AI_INDEX.md', 'AI_CHANGES.md',
+                         'materials/LA/Blatt.pdf', 'materials/LA/STUDIENAGENDA.md'}.issubset(set(self.remote_files())))
         data = json.loads(git(self.remote, 'show', 'main:SYNC_INDEX.json'))
         self.assertEqual(len(data['documents']), 2)
         self.assertEqual(data['source_runs']['studip'], '2026-12-02T20:00:00+00:00')
@@ -81,6 +81,7 @@ class PublisherTests(unittest.TestCase):
     def test_unchanged_files_no_new_commit(self):
         self.publisher.publish()
         first = git(self.clone, 'rev-parse', 'HEAD')
+        self.state.data['last_run'] = '2026-12-13T23:00:00+00:00'
         self.assertEqual(self.publisher.publish(), 0)
         self.assertEqual(git(self.clone, 'rev-parse', 'HEAD'), first)
 
@@ -188,6 +189,52 @@ class PublisherTests(unittest.TestCase):
         self.state.data['files']['escape'] = {'path': '../private.pdf'}
         self.assertEqual(self.publisher.publish(), 2)
         self.assertEqual(self.remote_files(), ['README.md'])
+
+    def test_real_extraction_export_links_and_no_churn(self):
+        from document_extract import Extractor
+        import pymupdf
+        self.args.state = self.state.path
+        doc=pymupdf.open();page=doc.new_page();page.insert_text((40,60),'Aufgabe: I = U / R. Abgabe 18.12.2026.');doc.save(self.dest/'LA/Echt.pdf');doc.close()
+        (self.dest/'LA/Notizen.txt').write_text('Frequenz f=1/T')
+        Extractor(self.args,self.state).process()
+        self.assertEqual(self.publisher.publish(),0)
+        manifest=json.loads(git(self.remote,'show','main:SYNC_INDEX.json'))
+        actual=next(d for d in manifest['documents'] if d['filename']=='Echt.pdf')
+        self.assertEqual(actual['page_count'],1)
+        self.assertTrue(actual['markdown_parts'])
+        text=git(self.remote,'show','main:'+actual['markdown_path'])
+        self.assertIn('I = U / R',text)
+        self.assertIn('Seite 1',text)
+        self.assertIn('AI_INDEX.md',self.remote_files())
+        self.assertFalse(any('Cookies' in p for p in self.remote_files()))
+        first=git(self.clone,'rev-parse','HEAD')
+        self.state.data['last_run']='2030-01-01T12:00:00Z'
+        self.assertEqual(self.publisher.publish(),0)
+        self.assertEqual(first,git(self.clone,'rev-parse','HEAD'))
+
+    def test_lfs_markdown_rejected(self):
+        (self.clone/'.gitattributes').write_text('*.md filter=lfs\n')
+        git(self.clone,'add','.gitattributes')
+        git(self.clone,'commit','-m','LFS rules')
+        git(self.clone,'push','origin','main')
+        self.assertEqual(self.publisher.publish(),2)
+        self.assertNotIn('AI_INDEX.md',self.remote_files())
+
+    def test_clean_remote_advance_fast_forwards_without_overwrite(self):
+        other=self.root/'other'
+        subprocess.run(['git','clone',str(self.remote),str(other)],check=True,capture_output=True)
+        git(other,'config','user.name','test');git(other,'config','user.email','test@example.invalid')
+        (other/'Hinweise.md').write_text('Existing external addition')
+        git(other,'add','Hinweise.md');git(other,'commit','-m','External update');git(other,'push','origin','main')
+        self.assertEqual(self.publisher.publish(),0)
+        self.assertIn('Hinweise.md',self.remote_files())
+
+    def test_explicit_secret_text_name_never_published(self):
+        self.settings['extra_files']=['Cookies.txt']
+        (self.dest/'Cookies.txt').write_text('credentials')
+        self.save_config()
+        self.assertEqual(self.publisher.publish(),0)
+        self.assertFalse(any('Cookies' in p for p in self.remote_files()))
 
 
 if __name__ == '__main__':
