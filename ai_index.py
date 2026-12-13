@@ -1,6 +1,7 @@
 """Deterministic, linked AI indexes. Retain the schema-1 export contract."""
 from __future__ import annotations
 import hashlib
+from email.utils import parsedate_to_datetime
 import json
 import posixpath
 import re
@@ -48,10 +49,19 @@ def metadata(relative, source, digest, state, old=None):
         extraction = {}
     outputs = ['extracted/' + p for p in extraction.get('outputs', {})]
     modified = datetime.fromtimestamp(source.stat().st_mtime, timezone.utc).isoformat(timespec='seconds')
+    basis = 'local_mtime'
+    for record in matched:
+        if record.get('last_modified'):
+            try:
+                modified = parsedate_to_datetime(record['last_modified']).isoformat(timespec='seconds')
+                basis = 'source_http_last_modified'
+                break
+            except (ValueError, TypeError):
+                pass
     return {'filename': Path(relative).name, 'course': course, 'semester': semester,
             'document_type': category(relative), 'original_path': 'materials/' + relative,
             'markdown_path': outputs[0] if outputs else None, 'markdown_parts': outputs,
-            'sources': sorted({public_url(u) for u in urls}), 'last_modified': modified,
+            'sources': sorted({public_url(u) for u in urls}), 'last_modified': modified, 'last_modified_basis': basis,
             'last_sync': old.get('last_sync', now()) if old.get('sha256') == digest else now(),
             'conversion_status': extraction.get('status', 'pending' if source.suffix.lower() != '.md' else 'native_markdown'),
             'page_count': extraction.get('page_count'), 'deadlines': extraction.get('deadlines', []),

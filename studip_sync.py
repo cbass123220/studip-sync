@@ -363,7 +363,12 @@ class Sync:
         source_url = urljoin(BASE, "dispatch.php/file/details/") + remote.identity + "?" + urlencode({"cid": cid})
         store = getattr(self, "content_store", None)
         headers = {"Referer": with_cid(urljoin(BASE, "dispatch.php/course/files"), cid)}
-        if local_ok and same_location:
+        try:
+            verified = datetime.fromisoformat(previous.get("content_verified_at") or previous.get("downloaded_at") or "")
+            verify_due = (datetime.now(timezone.utc) - verified).total_seconds() >= 86400
+        except (ValueError, TypeError):
+            verify_due = True
+        if local_ok and same_location and not verify_due:
             if previous.get("etag"):
                 headers["If-None-Match"] = previous["etag"]
             if previous.get("last_modified"):
@@ -375,8 +380,8 @@ class Sync:
         temp = directory / (".studip-part-" + uuid.uuid4().hex)
         try:
             if response.status_code == 304:
-                if not local_ok or not same_location:
-                    raise RuntimeError("Unerwartetes HTTP 304 ohne unveränderte lokale Datei")
+                if not local_ok or not same_location or verify_due:
+                    raise RuntimeError("Unerwartetes HTTP 304 ohne passende bedingte Anfrage")
                 previous["last_seen"] = now()
                 if store and expected.suffix.lower() == ".pdf":
                     store.register(expected, previous["sha256"], source_url)
@@ -425,7 +430,7 @@ class Sync:
             record = {
                 "remote_name": remote.name, "path": str(target.relative_to(self.args.dest)),
                 "sha256": digest, "bytes": size, "etag": response.headers.get("ETag"),
-                "last_modified": response.headers.get("Last-Modified"), "last_seen": now(),
+                "last_modified": response.headers.get("Last-Modified"), "last_seen": now(), "content_verified_at": now(),
                 "downloaded_at": now() if created else previous.get("downloaded_at", now()),
                 "source": source_url, "shared": shared, "logical_dir": str(relative_dir),
             }

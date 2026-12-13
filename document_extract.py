@@ -24,6 +24,18 @@ DEFAULTS = {'enabled': True, 'max_seconds': 120, 'file_timeout_seconds': 45,
             'chunk_chars': 24000, 'ocr': True, 'ocr_language': 'deu+eng', 'tessdata': ''}
 
 
+
+def normalized_path(path):
+    value = str(Path(path).resolve())
+    if os.name == 'nt':
+        prefix = chr(92) * 2 + '?' + chr(92)
+        if value.startswith(prefix + 'UNC' + chr(92)):
+            value = chr(92) * 2 + value[len(prefix)+4:]
+        elif value.startswith(prefix):
+            value = value[len(prefix):]
+    return Path(value)
+
+
 def settings_for(args):
     config = json.loads(Path(args.config).read_text(encoding='utf-8-sig'))
     options = dict(DEFAULTS, **config.get('extraction', {}))
@@ -37,8 +49,9 @@ def settings_for(args):
     options['directory'] = str(Path(options.get('directory') or getattr(args, 'state', args.dest.parent / 'sync-state.json').parent / 'extracted').absolute())
     if os.name == 'nt' and not options['directory'].startswith('\\\\?\\'):
         options['directory'] = '\\\\?\\' + options['directory']
-    root = Path(options['directory']).resolve()
-    if root == args.dest.resolve() or root.is_relative_to(args.dest.resolve()):
+    root = normalized_path(options['directory'])
+    destination = normalized_path(args.dest)
+    if root == destination or root.is_relative_to(destination):
         raise ValueError('Extraktion benötigt einen separaten Ordner außerhalb der Originale')
     return config, options
 
@@ -174,7 +187,8 @@ def pdf_sections(path, options):
             if has_images or drawings:
                 warnings.append(location + ': Abbildung/Schaltbild/Vektorgrafik erkannt. Inhalt nicht semantisch interpretiert; Original auf dieser Seite prüfen.')
             try:
-                for table in page.find_tables().tables:
+                tables = page.find_tables().tables if drawings and text.strip() and len(drawings) < 2000 else []
+                for table in tables:
                     content += ['\n#### Erkannte Tabelle (Zellzuordnung am Original prüfen)', table_md(table.extract())]
             except Exception:
                 warnings.append(location + ': Tabellenerkennung fehlgeschlagen; Text bleibt erhalten.')

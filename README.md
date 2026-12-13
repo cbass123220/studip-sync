@@ -214,6 +214,9 @@ setzen nach einem Worker-Abbruch an der letzten vollständig gespeicherten Seite
 fort. Unvollständige Texte sind ausdrücklich markiert. Überschriften, Tabellen,
 Office-Formelquelltext und alle erreichbaren Textzeichen werden erhalten.
 
+Auch Stud.IP prüft den vollständigen Inhalt spätestens nach 24 Stunden erneut,
+selbst wenn ein Server seinen ETag irrtümlich nicht ändert.
+
 Es gibt **keine garantierte Rekonstruktion mathematischer Formeln als LaTeX**.
 Matrizen, Indizes, Brüche, Schaltungen und Diagramme erfordern gegebenenfalls das
 Original. Die Ausgabe erfindet keine Formeln oder Bildbeschreibungen. Gescannte

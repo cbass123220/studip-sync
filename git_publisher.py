@@ -12,7 +12,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 import requests
 from requests.auth import AuthBase
-from document_extract import SECRET_NAME
+from document_extract import SECRET_NAME, normalized_path
 from sync_core import guarded_path, sha256_file, now, public_url
 
 LOG = logging.getLogger('studip_sync')
@@ -157,7 +157,7 @@ class GitPublisher:
         name = repository_name(self.settings['repository'])
         self.repository = name
         self.root = Path(self.settings['directory']).expanduser().absolute()
-        if self.root.resolve() == self.args.dest.resolve() or self.root.resolve().is_relative_to(self.args.dest.resolve()):
+        if normalized_path(self.root) == normalized_path(self.args.dest) or normalized_path(self.root).is_relative_to(normalized_path(self.args.dest)):
             raise PublishError('Export-Repository muss außerhalb des Studienordners liegen.')
         if not (self.root / '.git').is_dir() or (self.root / '.git').is_symlink():
             raise PublishError('Material-Repository noch nicht eingerichtet. Einmal Setup-MaterialSync.ps1 ausführen.')

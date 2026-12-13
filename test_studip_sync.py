@@ -362,6 +362,17 @@ class Tests(unittest.TestCase):
         self.assertEqual(completed, ['Offen.pdf'])
         self.assertEqual(self.sync.counts['fehler'], 1)
 
+    def test_daily_studip_verification_detects_content_change_despite_stale_etag(self):
+        self.sync_file()
+        record=self.state.data['files'][CID+':'+FILE]
+        record['content_verified_at']='2000-01-01T00:00:00+00:00'
+        self.response=Response(content=PDF2,headers={'ETag':record['etag']})
+        seen=[]
+        self.sync.request=lambda url,headers=None:(seen.append(headers) or self.response)
+        self.sync_file()
+        self.assertNotIn('If-None-Match',seen[0])
+        self.assertEqual(len(list(self.dest.rglob('*.pdf'))),2)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
